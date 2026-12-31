@@ -2,6 +2,6 @@
   "name": "desenvolvimento",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test" },
-  "engines": { "node": ">=20" }
+  "scripts": { "test": "node --test \"0[1-3]-*/*.test.mjs\"" },
+  "engines": { "node": ">=22" }
 }

@@ -1,0 +1,82 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head>
+<body style="margin:0;background:#333;display:flex;gap:8px">
+<iframe id="ce" style="width:390px;height:844px;border:0"></iframe>
+<iframe id="ee" style="width:390px;height:844px;border:0"></iframe>
+<pre id="log" style="color:#fff;font:12px monospace;white-space:pre-wrap;width:480px"></pre>
+<script src="relogio.js"></script>
+<script>
+const R = new URL('../index.html', location.href).href;
+const L = []; let falhas = 0;
+const ok = (cond, txt) => { L.push((cond ? 'OK   ' : 'FALHA ') + txt); if (!cond) falhas++; document.getElementById('log').textContent = L.join('\n'); };
+const espera = ms => new Promise(r => setTimeout(r, ms));
+const carregar = (id, url) => new Promise(r => { const f = document.getElementById(id); f.onload = () => { fixarRelogio(f.contentWindow); r(f.contentWindow); }; f.src = url; });
+const parar = location.hash.slice(1);
+if (!/rodar|passo6|hoje/.test(parar)) { document.getElementById('log').textContent = 'ATENÇÃO: este teste APAGA os dados da agenda neste navegador. Para rodar, abra com #rodar no fim do endereço (use um perfil do Chrome só para testes).'; throw new Error('parado'); }
+(async () => {
+  localStorage.clear();
+  let C = await carregar('ce', R + '?agendar');
+  const cfg = C.eval("db").config(); cfg.estabelecimento.whats = '11900001234'; cfg.estabelecimento.pix = 'rafael@pix.com'; C.eval("db").salvarConfig(cfg);
+  const sv = n => C.eval("db").lista('servicos').find(s => s.nome === n).id;
+  const fern = C.eval("db").lista('cabeleireiros')[0];
+  const D = '2026-12-01';
+  // 1. cliente pede degradê às 10h com sinal + comprovante
+  C.alternarServico(sv('Corte degradê')); C.irPasso(2); C.escolherCabCliente(fern.id); C.escolherDiaCliente(D);
+  ok(C.eval("pc").passo === 4 && C.horariosCliente().includes('10:00'), '1. cliente vê 10:00 livre em 01/12');
+  C.escolherHoraCliente('10:00'); C.eval("pc").nome = 'Ana Paula'; C.eval("pc").telefone = '(11) 92222-0001'; C.irPasso(6);
+  C.eval("pc").pagamento = 'sinal'; C.eval("pc").comprovante = 'data:image/jpeg;base64,/9j/AAAA'; C.eval("pc").aceite = true; C.renderCliente();
+  ok(C.document.body.textContent.includes('R$ 45,00') && C.document.body.textContent.includes('48h'), '1. resumo mostra sinal R$ 45,00 e a regra das 48h');
+  if (parar === 'passo6') return;
+  C.enviarPedidoCliente();
+  ok(C.eval("pc").passo === 7 && C.document.body.textContent.includes('Pedido enviado'), '1. pedido enviado (passo 7)');
+  const agId = C.eval("pc").agId;
+  // 2. aparece para a equipe
+  const E = await carregar('ee', R + '#entrar=rafael&tela=pedidos');
+  await espera(300);
+  ok(E.document.body.textContent.includes('Ana Paula'), '2. equipe vê o pedido da Ana em Pedidos');
+  const emb = E.document.querySelector('.menu .emblema:not(.ouro)');
+  ok(emb && emb.textContent === '1', '2. menu mostra 1 pedido novo');
+  E.acAceitar(agId); await espera(100);
+  ok(E.document.getElementById('modal') && E.document.getElementById('modal').textContent.includes('rafael@pix.com'), '2. aceitar abre a mensagem sugerida com o PIX');
+  E.fecharModal();
+  E.aplicarAcao(E.registrarSinal(E.eval("db"), agId, { valor: 45, forma: 'pix' }, 'Rafael')); E.fecharModal();
+  ok(E.eval("db").pegar('agendamentos', agId).situacao === 'confirmado', '2. sinal recebido → confirmado');
+  // 3. outro cliente tenta o mesmo horário e entra na fila; um terceiro também
+  C.novoPedidoCliente(); C.alternarServico(sv('Corte degradê')); C.escolherCabCliente(fern.id); C.escolherDiaCliente(D);
+  ok(!C.horariosCliente().includes('10:00'), '3. 10:00 não aparece mais para outro cliente');
+  C.eval("pc").periodo = 'manha'; C.irParaFila(); C.eval("pc").nome = 'Bruno'; C.eval("pc").telefone = '11933330001'; C.eval("pc").pagamento = 'sinal'; C.eval("pc").aceite = true; C.entrarFilaCliente();
+  C.novoPedidoCliente(); C.alternarServico(sv('Corte degradê')); C.escolherCabCliente(fern.id); C.escolherDiaCliente(D);
+  C.eval("pc").periodo = 'manha'; C.irParaFila(); C.eval("pc").nome = 'Caio'; C.eval("pc").telefone = '11933330002'; C.eval("pc").pagamento = 'ato'; C.eval("pc").aceite = true; C.entrarFilaCliente();
+  ok(C.eval("db").lista('fila').filter(f => f.situacao === 'aguardando').length === 2, '3. Bruno e Caio na fila');
+  // 4. a Ana desiste com menos de 48h (sinal retido) → vaga passa sozinha para o Bruno
+  C.eval("pc").telefone = '11922220001'; C.eval("pc").nome = 'Ana Paula'; C.eval("pc").view = 'meus'; C.renderCliente();
+  ok(C.htmlConfirmarCancelamento(agId).includes('não é devolvido'), '4. ao desmarcar, a Ana é avisada que perde o sinal');
+  C.confirmarCancelamentoCliente(agId);
+  const ag = C.eval("db").pegar('agendamentos', agId);
+  ok(ag.situacao === 'cancelado' && ag.sinal.destino === 'reter', '4. cancelado com sinal retido');
+  const doBruno = C.eval("db").lista('agendamentos').find(a => a.doFila && a.situacao !== 'cancelado');
+  const cliB = doBruno && C.eval("db").pegar('clientes', doBruno.clienteId);
+  ok(cliB && cliB.nome === 'Bruno' && doBruno.inicio === D + 'T10:00', '4. a vaga das 10:00 passou sozinha para o Bruno (primeiro da fila)');
+  E.irPara('hoje'); E.verificarNovidades(); await espera(100);
+  const txt = E.document.body.textContent;
+  ok(txt.includes('Vagas passadas para quem estava na fila') && txt.includes('Bruno'), '4. Hoje mostra a vaga passada para o Bruno com Aceitou/Não quis');
+  ok(E.sugestoesPendentes(E.eval("db")).some(s => s.chave === 'vaga_para_voce') && E.sugestoesPendentes(E.eval("db")).some(s => s.chave === 'desistencia_retido'), '4. mensagens sugeridas: vaga para o Bruno e desistência da Ana');
+  if (parar === 'hoje') return;
+  // 5. Bruno não quis → passa para o Caio → Caio também não → sugestão de Status
+  let r = E.naoQuis(E.eval("db"), doBruno.id, 'Rafael');
+  const cliC = r.encaixado && E.eval("db").pegar('clientes', r.encaixado.clienteId);
+  ok(cliC && cliC.nome === 'Caio', '5. Bruno não quis → vaga passou para o Caio');
+  ok(r.encaixado && r.encaixado.situacao === 'confirmado' && r.encaixado.presenca === 'pendente', '5. Caio (paga na hora) fica confirmado esperando confirmar presença');
+  r = E.naoQuis(E.eval("db"), r.encaixado.id, 'Rafael');
+  ok(r.encaixado === null && r.sugestoes.some(s => s.tipo === 'status' && s.chave === 'desistencia'), '5. fila acabou → sistema sugere o post "cliente desistiu" no Status');
+  const blob = await E.gerarPost(E.eval("db"), 'desistencia', r.sugestoes.find(s => s.tipo === 'status').vars);
+  ok(blob && blob.type === 'image/png' && blob.size > 10000, '5. imagem do post gerada (' + Math.round(blob.size / 1024) + ' KB)');
+  // 6. química em 23/12 e dia 25/12
+  C.novoPedidoCliente(); C.alternarServico(sv('Corte + progressiva')); C.escolherCabCliente(fern.id); C.escolherDiaCliente('2026-12-23');
+  ok(C.eval("pc").passo === 1 && C.eval("pc").aviso.includes('Químicas'), '6. progressiva em 23/12 é barrada com aviso');
+  ok(/disabled[^>]*title="Barbearia fechada"/.test(C.htmlPassoDia()), '6. 25/12 aparece fechado na escolha do dia');
+  const tentaEquipe = E.agendarDireto(E.eval("db"), { telefone: '11955550000', nome: 'X', cabId: fern.id, servicos: [sv('Corte + progressiva')], data: '2026-12-23', hora: '10:00' }, 'F');
+  ok(!tentaEquipe.ok && tentaEquipe.erro.includes('Químicas'), '6. a equipe também não consegue marcar química em 23/12');
+  L.push('E2E: ' + (L.length - falhas) + ' ok, ' + falhas + ' falhas'); document.getElementById('log').textContent = L.join('\n');
+  E.fecharModal(); E.render();
+})().catch(e => { L.push('ERRO ' + e.message + '\n' + e.stack); document.getElementById('log').textContent = L.join('\n'); });
+</script></body></html>

@@ -1,6 +1,16 @@
 # Desenvolvimento
 
-Partes reaproveitáveis de aplicações web que desenvolvi, em JavaScript e PostgreSQL, sem bibliotecas externas.
+Sistemas web e componentes reaproveitáveis que desenvolvi em JavaScript, TypeScript e PostgreSQL.
+
+## Sistemas
+
+| Projeto | O que resolve | Tecnologias |
+|---|---|---|
+| [04 - Entregas de água e gás](04-entregas-agua-gas) | Pedidos, rota, estoque e faturamento de uma revenda | JavaScript, Supabase |
+| [05 - Agenda para barbearia](05-agenda-barbearia) | Agendamento pelo cliente, sinal por Pix e fila de espera | JavaScript |
+| [06 - Plataforma para personal trainers](06-plataforma-personal) | Página pública, alunos, agenda, treinos e planos | Next.js, TypeScript, Supabase |
+
+## Componentes
 
 | Projeto | O que resolve | Tecnologias |
 |---|---|---|
@@ -12,7 +22,7 @@ Os exemplos usam dados fictícios.
 
 ## Como executar
 
-Requer Node.js 20 ou mais novo. Não há nada para instalar.
+Cada sistema tem instruções na própria pasta. Para testar os componentes, basta ter Node.js 22 ou mais novo, sem instalar nada:
 
 ```bash
 npm test

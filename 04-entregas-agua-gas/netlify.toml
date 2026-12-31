@@ -1,0 +1,49 @@
+# Publicação no Netlify (site gratuito ligado ao repositório do GitHub).
+# No Netlify, o "Base directory" deve ser a pasta do cliente, ex.: 04-entregas-agua-gas
+#
+# Só o sistema vai para a internet (index.html + biblioteca). Ficha do cliente,
+# guias e script do banco NÃO são publicados.
+
+[build]
+  command = "rm -rf _site && mkdir -p _site && cp -r index.html vendor icones manifest.webmanifest manifest-pedido.webmanifest _site/"
+  publish = "_site"
+
+# segurança básica do site
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+
+# página pública "Faça seu pedido": /pedido abre o mesmo sistema, que mostra só o formulário do cliente
+[[redirects]]
+  from = "/pedido"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/pedido/"
+  to = "/index.html"
+  status = 200
+
+# manifesto do "aplicativo" (ícone na tela inicial) com o tipo certo
+[[headers]]
+  for = "/*.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json; charset=utf-8"
+    Cache-Control = "no-cache"
+
+# o sistema sempre busca a versão mais nova (atualizações chegam na hora)
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache"
+[[headers]]
+  for = "/"
+  [headers.values]
+    Cache-Control = "no-cache"
+[[headers]]
+  for = "/pedido"
+  [headers.values]
+    Cache-Control = "no-cache"

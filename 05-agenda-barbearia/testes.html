@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Testes — Agenda Barbearia</title>
+<style>body{font-family:monospace;background:#111;color:#eee;padding:16px} .f{color:#f66} .o{color:#6f6}</style>
+<script>
+/* ===== executor mínimo de testes ===== */
+const __testes = [];
+function teste(nome, fn) { __testes.push({ nome, fn }); }
+function igual(atual, esperado, msg) {
+  const a = JSON.stringify(atual), e = JSON.stringify(esperado);
+  if (a !== e) throw new Error((msg ? msg + ': ' : '') + 'esperado ' + e + ', veio ' + a);
+}
+function verdade(v, msg) { if (!v) throw new Error(msg || 'esperado verdadeiro'); }
+function memStorage(opc = {}) {
+  const dados = {};
+  return {
+    getItem: k => (k in dados ? dados[k] : null),
+    setItem: (k, v) => {
+      v = String(v);
+      if (opc.limite) {
+        let total = 0;
+        for (const kk in dados) if (kk !== k) total += kk.length + dados[kk].length;
+        if (total + k.length + v.length > opc.limite) { const e = new Error('cota'); e.name = 'QuotaExceededError'; throw e; }
+      }
+      dados[k] = v;
+    },
+    removeItem: k => { delete dados[k]; },
+    key: i => Object.keys(dados)[i] ?? null,
+    get length() { return Object.keys(dados).length; },
+    _dados: dados
+  };
+}
+window.addEventListener('load', async () => {
+  let ok = 0; const falhas = [];
+  for (const t of __testes) {
+    try { await t.fn(); ok++; } catch (e) { falhas.push(t.nome + ' → ' + (e && e.message || e)); }
+  }
+  const pre = document.createElement('pre'); pre.id = 'resultado';
+  pre.textContent = 'RESULTADO: ' + ok + ' ok, ' + falhas.length + ' falhas';
+  document.body.appendChild(pre);
+  const ul = document.createElement('pre'); ul.className = 'f';
+  ul.textContent = falhas.map(f => 'FALHA: ' + f).join('\n');
+  document.body.appendChild(ul);
+  window.__terminou = true;
+});
+</script>
+<script>window.__MODO_TESTE = true;</script>
+<script src="testes/relogio.js"></script>
+<script>fixarRelogio(window);</script>
+<script src="js/base.js"></script>
+<script src="js/dados-iniciais.js"></script>
+<script src="js/regras.js"></script>
+<script src="js/agendamentos.js"></script>
+<script src="js/fila.js"></script>
+<script src="js/mensagens.js"></script>
+<script src="js/status-post.js"></script>
+<script src="js/ui-comum.js"></script>
+<script src="js/ui-hoje.js"></script>
+<script src="js/ui-agenda.js"></script>
+<script src="js/ui-fila-clientes.js"></script>
+<script src="js/ui-config.js"></script>
+<script src="js/ui-cliente.js"></script>
+<script src="testes/fixtures.js"></script>
+<script src="testes/base.test.js"></script>
+<script src="testes/regras.test.js"></script>
+<script src="testes/agendamentos.test.js"></script>
+<script src="testes/fila.test.js"></script>
+<script src="testes/mensagens.test.js"></script>
+<script src="testes/status-post.test.js"></script>
+<script src="testes/ui.test.js"></script>
+<script src="testes/cliente.test.js"></script>
+<script src="testes/revisao.test.js"></script>
+</head>
+<body></body>
+</html>
